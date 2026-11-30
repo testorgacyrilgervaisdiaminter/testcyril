@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6fa">
+  <title>Équilibre — Gestion de charge</title>
+  <style>
+    :root {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #242a3a; background: #f5f6fa; font-synthesis: none;
+      --ink: #242a3a; --muted: #788196; --line: #e8eaf0; --paper: #fff;
+      --purple: #6b5ce7; --purple-light: #f0edff; --green: #2a9d77;
+      --amber: #d49131; --red: #d75c68;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .hidden { display: none !important; }
+    .auth-screen { min-height: 100vh; display: grid; place-items: center; padding: 22px; background: radial-gradient(ellipse at 18% 0%, #ebe8ff 0, transparent 40%), #f5f6fa; }
+    .auth-card { width: min(420px, 100%); background: white; border: 1px solid var(--line); border-radius: 17px; padding: 30px; box-shadow: 0 18px 55px #22283a0e; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 780; letter-spacing: -.5px; }
+    .brand-mark { width: 35px; height: 35px; display: grid; place-items: center; background: var(--purple); color: white; border-radius: 11px; font-size: 20px; }
+    .auth-card h1 { font-size: 23px; margin: 27px 0 7px; letter-spacing: -.7px; }
+    .auth-copy { color: var(--muted); font-size: 13px; line-height: 1.55; margin: 0 0 22px; }
+    .app { display: flex; min-height: 100vh; }
+    .sidebar { width: 228px; flex: 0 0 228px; padding: 25px 15px 16px; background: white; border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+    .sidebar .brand { padding: 0 9px; margin-bottom: 39px; }
+    .nav-caption { padding: 0 11px; margin-bottom: 9px; color: #a0a6b5; font-size: 9px; font-weight: 750; letter-spacing: 1.15px; }
+    .nav { width: 100%; display: flex; align-items: center; gap: 11px; padding: 11px; margin-bottom: 3px; border: 0; border-radius: 8px; background: transparent; color: #667087; font-size: 12px; text-align: left; font-weight: 620; }
+    .nav:hover { background: #f7f7fb; }
+    .nav.active { background: var(--purple-light); color: var(--purple); }
+    .nav-icon { width: 17px; text-align: center; font-size: 15px; }
+    .side-bottom { border-top: 1px solid var(--line); padding: 15px 5px 0; margin-top: auto; }
+    .profile { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .avatar { width: 34px; height: 34px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: #e9e6ff; color: #6154cf; font-size: 10px; font-weight: 750; }
+    .profile-info { min-width: 0; flex: 1; }
+    .profile-name { font-size: 11px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .profile-role { color: var(--muted); font-size: 10px; margin-top: 3px; }
+    .logout { border: 0; background: none; color: #8d94a4; font-size: 15px; padding: 6px; }
+    main { flex: 1; min-width: 0; padding: 32px clamp(19px, 4vw, 55px) 48px; }
+    .page-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 24px; }
+    .eyebrow { color: var(--purple); font-size: 10px; font-weight: 750; letter-spacing: 1.1px; text-transform: uppercase; margin-bottom: 7px; }
+    h1 { margin: 0; font-size: clamp(24px, 3vw, 30px); letter-spacing: -1px; }
+    .subtitle { color: var(--muted); font-size: 12px; margin: 7px 0 0; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .button { border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; background: white; color: #596277; font-size: 11px; font-weight: 650; }
+    .button:hover { border-color: #cbc6fb; }
+    .button.primary { border-color: var(--purple); background: var(--purple); color: white; box-shadow: 0 4px 11px #6b5ce729; }
+    .button.primary:hover { background: #5849d1; }
+    .button.danger { color: var(--red); }
+    .button.small { padding: 6px 8px; font-size: 10px; }
+    .week-control { display: flex; align-items: center; gap: 8px; background: white; border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
+    .week-control button { border: 0; background: white; color: #70798d; width: 25px; height: 25px; border-radius: 5px; }
+    .week-control button:hover { background: #f2f1ff; color: var(--purple); }
+    .week-label { min-width: 144px; text-align: center; font-size: 10px; font-weight: 650; color: #596277; }
+    .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 16px; }
+    .card { background: var(--paper); border: 1px solid var(--line); border-radius: 11px; }
+    .metric { padding: 16px 17px; min-height: 106px; }
+    .metric-label { color: var(--muted); font-size: 10px; font-weight: 620; }
+    .metric-value { font-size: 24px; font-weight: 760; letter-spacing: -.7px; margin: 11px 0 4px; }
+    .metric-note { color: #9299a8; font-size: 9px; }
+    .metric-note.alert { color: var(--red); }
+    .grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(245px, .8fr); gap: 14px; }
+    .panel { padding: 18px; min-width: 0; }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+    h2 { margin: 0; font-size: 13px; letter-spacing: -.2px; }
+    .panel-sub { color: var(--muted); font-size: 10px; margin-top: 5px; }
+    .list { display: grid; gap: 13px; }
+    .load-row { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(70px, 1.4fr) 44px; align-items: center; gap: 10px; }
+    .person-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .person-cell .avatar { width: 29px; height: 29px; font-size: 9px; }
+    .person-name { font-size: 10px; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .person-sub { font-size: 9px; color: var(--muted); margin-top: 3px; }
+    .track { height: 7px; border-radius: 8px; overflow: hidden; background: #f0f1f5; }
+    .fill { height: 100%; border-radius: inherit; background: var(--green); }
+    .fill.warning { background: var(--amber); } .fill.overload { background: var(--red); }
+    .percent { text-align: right; font-size: 10px; font-weight: 700; }
+    .percent.warning { color: var(--amber); } .percent.overload { color: var(--red); }
+    .legend { display: flex; gap: 13px; flex-wrap: wrap; padding-top: 13px; margin-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 9px; }
+    .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
+    .dot.green { background: var(--green); } .dot.amber { background: var(--amber); } .dot.red { background: var(--red); }
+    .alerts { display: grid; gap: 8px; }
+    .alert { display: flex; gap: 9px; padding: 10px; background: #fff6f5; border-radius: 8px; }
+    .alert.ok { background: #f0faf6; }
+    .alert-title { font-size: 10px; font-weight: 700; }
+    .alert-copy { color: #7d8494; font-size: 9px; margin-top: 4px; line-height: 1.45; }
+    .table-card { margin-top: 14px; overflow: hidden; }
+    .table-head { padding: 16px 18px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .search { border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; width: min(230px, 100%); font-size: 10px; }
+    .table-scroll { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; min-width: 610px; }
+    th { text-align: left; color: #9399a8; font-size: 8px; letter-spacing: .75px; font-weight: 750; padding: 10px 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); white-space: nowrap; }
+    td { padding: 11px 18px; border-bottom: 1px solid #f0f1f5; font-size: 10px; vertical-align: middle; }
+    tr:last-child td { border-bottom: 0; }
+    .table-person { display: flex; gap: 8px; align-items: center; font-weight: 650; white-space: nowrap; }
+    .table-person .avatar { width: 26px; height: 26px; font-size: 8px; }
+    .status { display: inline-block; border-radius: 20px; padding: 5px 8px; font-size: 8px; font-weight: 700; white-space: nowrap; }
+    .status.normal { background: #eaf7f2; color: #278561; } .status.watch { background: #fff4e5; color: #b6781e; } .status.overload { background: #fff0f1; color: #ca4f5c; }
+    .empty { color: var(--muted); padding: 25px; text-align: center; font-size: 11px; }
+    .notice { padding: 11px 13px; margin-bottom: 13px; border: 1px solid #f3e5b8; border-radius: 8px; background: #fffaf0; color: #79642c; font-size: 10px; line-height: 1.55; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 13px; }
+    .allocation-hours { width: 66px; padding: 6px 7px; border: 1px solid var(--line); border-radius: 6px; font-size: 10px; }
+    .inline-bar { display: flex; align-items: center; gap: 9px; min-width: 145px; }
+    .inline-bar .track { width: 83px; height: 5px; }
+    .muted { color: var(--muted); }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field { display: grid; gap: 6px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { color: #606a7d; font-size: 10px; font-weight: 650; }
+    .field input, .field select { width: 100%; border: 1px solid var(--line); border-radius: 7px; background: white; color: var(--ink); padding: 9px; font-size: 11px; }
+    input:focus, select:focus { outline: none; border-color: #9c92f2; box-shadow: 0 0 0 3px #6b5ce71a; }
+    dialog { width: min(490px, calc(100% - 28px)); border: 1px solid var(--line); border-radius: 13px; padding: 0; color: var(--ink); box-shadow: 0 22px 75px #20283a35; }
+    dialog::backdrop { background: #20283a66; }
+    .modal-head { padding: 18px 21px 14px; border-bottom: 1px solid var(--line); }
+    .modal-body { display: grid; gap: 12px; padding: 17px 21px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 0 21px 18px; }
+    .toast { position: fixed; right: 20px; bottom: 20px; max-width: min(380px, calc(100% - 40px)); padding: 11px 15px; border-radius: 8px; background: #242a3a; color: white; font-size: 11px; box-shadow: 0 8px 24px #242a3a30; opacity: 0; transform: translateY(7px); pointer-events: none; transition: .2s; z-index: 4; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    @media (max-width: 900px) { .sidebar { width: 190px; flex-basis: 190px; } .cards { grid-template-columns: repeat(2, 1fr); } .grid { grid-template-columns: 1fr; } }
+    @media (max-width: 620px) {
+      .sidebar { width: 55px; flex-basis: 55px; padding: 17px 6px; align-items: center; }
+      .sidebar .brand { padding: 0; margin-bottom: 30px; } .brand-name, .nav-caption, .nav-text { display: none; }
+      .nav { width: 40px; justify-content: center; padding: 11px 0; }
+      .side-bottom { display: block; width: 40px; padding: 5px 0; border: 0; }
+      .profile { flex-direction: column; gap: 3px; }
+      .profile-info { display: none; }
+      main { padding: 22px 13px 35px; } .page-top { flex-direction: column; }
+      .page-top .actions { width: 100%; } .cards { gap: 8px; } .metric { padding: 12px; min-height: 96px; }
+      .metric-value { font-size: 21px; } .panel { padding: 14px; }
+      .load-row { grid-template-columns: minmax(100px, 1fr) minmax(44px, 1fr) 40px; gap: 7px; }
+      .form-grid { grid-template-columns: 1fr; } .field.full { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <section id="auth" class="auth-screen"></section>
+  <div id="app" class="app hidden">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark">é</div><span class="brand-name">équilibre</span></div>
+      <div class="nav-caption">ESPACE DE TRAVAIL</div>
+      <button class="nav active" data-page="dashboard"><span class="nav-icon">▦</span><span class="nav-text">Vue d’ensemble</span></button>
+      <button class="nav" data-page="planning"><span class="nav-icon">◷</span><span class="nav-text">Planification</span></button>
+      <button class="nav" data-page="projects"><span class="nav-icon">▤</span><span class="nav-text">Projets</span></button>
+      <button class="nav" data-page="people"><span class="nav-icon">♧</span><span class="nav-text">Équipe</span></button>
+      <button class="nav" data-page="accounts" id="accounts-nav"><span class="nav-icon">♙</span><span class="nav-text">Comptes</span></button>
+      <div class="side-bottom"><div class="profile"><div class="avatar" id="profile-avatar"></div><div class="profile-info"><div class="profile-name" id="profile-name"></div><div class="profile-role" id="profile-role"></div></div><button class="logout" id="logout" title="Se déconnecter" aria-label="Se déconnecter">↪</button></div></div>
+    </aside>
+    <main id="main"></main>
+  </div>
+  <dialog id="modal"></dialog>
+  <div id="toast" class="toast" role="status"></div>
+  <script>
+    (() => {
+      "use strict";
+      const STORE = "equilibre.local.v2";
+      const SESSION = "equilibre.session.v2";
+      const emptyState = () => ({ version: 2, users: [], people: [], projects: [], allocations: [] });
+      let state;
+      let currentUser = null;
+      let page = "dashboard";
+      let week = isoWeekKey(new Date());
+      let toastTimer;
+
+      try {
+        state = JSON.parse(localStorage.getItem(STORE)) || emptyState();
+        if (!state || state.version !== 2 || !Array.isArray(state.users) || !Array.isArray(state.people) ||
+            !Array.isArray(state.projects) || !Array.isArray(state.allocations)) state = emptyState();
+      } catch (error) {
+        console.error("Lecture des données impossible.", error);
+        state = emptyState();
+      }
+
+      function save() {
+        try {
+          localStorage.setItem(STORE, JSON.stringify(state));
+          return true;
+        } catch (error) {
+          console.error("Enregistrement des données impossible.", error);
+          try {
+            const persisted = localStorage.getItem(STORE);
+            state = persisted ? JSON.parse(persisted) : emptyState();
+            currentUser = state.users.find(user => user.id === sessionStorage.getItem(SESSION)) || null;
+          } catch (restoreError) { console.error("Restauration des données précédentes impossible.", restoreError); }
+          toast("Échec de l’enregistrement local. Les dernières modifications ont été annulées.");
+          return false;
+        }
+      }
+      const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      const initials = name => String(name || "?").trim().split(/\s+/).slice(0, 2).map(part => part[0] || "").join("").toUpperCase();
+      const personById = id => state.people.find(item => item.id === id);
+      const projectById = id => state.projects.find(item => item.id === id);
+      const sumHours = items => items.reduce((sum, item) => sum + Number(item.hours || 0), 0);
+      const allocationsForWeek = key => state.allocations.filter(item => item.week === key);
+      const personHours = (id, key) => sumHours(allocationsForWeek(key).filter(item => item.personId === id));
+      const pct = (hours, capacity) => capacity > 0 ? Math.round(hours / capacity * 100) : 0;
+      const tone = (hours, capacity) => pct(hours, capacity) > 100 ? "overload" : pct(hours, capacity) >= 85 ? "warning" : "";
+      const status = (hours, capacity) => pct(hours, capacity) > 100 ? "Surcharge" : pct(hours, capacity) >= 85 ? "À surveiller" : "Équilibrée";
+      const fmtDate = date => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" }).format(date);
+      function isoWeekKey(date) {
+        const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+        d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+        const year = d.getUTCFullYear();
+        const start = new Date(Date.UTC(year, 0, 1));
+        const num = Math.ceil((((d - start) / 86400000) + 1) / 7);
+        return `${year}-W${String(num).padStart(2, "0")}`;
+      }
+      function weekStart(key) {
+        const [yearText, weekText] = key.split("-W");
+        const jan4 = new Date(Date.UTC(Number(yearText), 0, 4));
+        const day = jan4.getUTCDay() || 7;
+        const monday = new Date(jan4);
+        monday.setUTCDate(jan4.getUTCDate() - day + 1 + (Number(weekText) - 1) * 7);
+        return monday;
+      }
+      function shiftWeek(delta) {
+        const date = weekStart(week);
+        date.setUTCDate(date.getUTCDate() + delta * 7);
+        week = isoWeekKey(date);
+        render();
+      }
+      function weekText(key) {
+        const start = weekStart(key);
+        const end = new Date(start);
+        end.setUTCDate(start.getUTCDate() + 6);
+        return `${fmtDate(start)} – ${fmtDate(end)}`;
+      }
+      function track(hours, capacity) {
+        const value = pct(hours, capacity);
+        return `<div class="track" role="img" aria-label="${value} % de charge"><div class="fill ${tone(hours, capacity)}" style="width:${Math.min(value, 100)}%"></div></div>`;
+      }
+      function pageHeading(kicker, title, subtitle, controls = "") {
+        const exportButton = page === "accounts" ? "" : `<button class="button" data-action="export-csv">↓ Exporter CSV</button>`;
+        return `<header class="page-top"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1><p class="subtitle">${subtitle}</p></div><div class="actions">${controls}${exportButton}</div></header>`;
+      }
+      function weekControl() {
+        return `<div class="week-control"><button data-action="prev-week" aria-label="Semaine précédente">‹</button><span class="week-label">${weekText(week)}</span><button data-action="next-week" aria-label="Semaine suivante">›</button></div>`;
+      }
+      function toast(message) {
+        const el = document.querySelector("#toast");
+        el.textContent = message;
+        el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("show"), 2800);
+      }
+      async function passwordHash(password, salt) {
+        if (!globalThis.crypto || !crypto.subtle) throw new Error("Le navigateur ne permet pas le hachage sécurisé nécessaire. Ouvrez l’application avec un navigateur récent.");
+        const encoder = new TextEncoder();
+        const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+        const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: encoder.encode(salt), iterations: 120000, hash: "SHA-256" }, key, 256);
+        return Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, "0")).join("");
+      }
+      const newId = () => crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+      function showAuth() {
+        const el = document.querySelector("#auth");
+        document.querySelector("#app").classList.add("hidden");
+        el.classList.remove("hidden");
+        if (!state.users.length) {
+          el.innerHTML = `<section class="auth-card"><div class="brand"><span class="brand-mark">é</span> équilibre</div><h1>Créer votre espace</h1><p class="auth-copy">Choisissez le premier compte administrateur. Vous pourrez ensuite ajouter des comptes pour les autres utilisateurs de ce navigateur.</p>
+            <form id="setup-form" class="modal-body" style="padding:0">
+              <div class="field"><label for="setup-name">Votre nom</label><input id="setup-name" name="name" required maxlength="70" autocomplete="name" placeholder="Camille Gervais"></div>
+              <div class="field"><label for="setup-password">Mot de passe (8 caractères minimum)</label><input id="setup-password" name="password" type="password" minlength="8" required autocomplete="new-password"></div>
+              <button class="button primary" type="submit">Créer mon espace</button>
+              <p class="muted" style="font-size:9px;line-height:1.55">Données conservées sur cet appareil, dans ce navigateur. Ce mode local ne synchronise pas plusieurs appareils et ne remplace pas un service d’authentification sécurisé.</p>
+              <div id="auth-error" class="muted" role="alert"></div>
+            </form></section>`;
+        } else {
+          el.innerHTML = `<section class="auth-card"><div class="brand"><span class="brand-mark">é</span> équilibre</div><h1>Bon retour</h1><p class="auth-copy">Connectez-vous pour accéder au planning de votre équipe.</p>
+            <form id="login-form" class="modal-body" style="padding:0">
+              <div class="field"><label for="login-user">Compte</label><select id="login-user" name="userId" required>${state.users.map(user => `<option value="${esc(user.id)}">${esc(user.name)}${user.role === "admin" ? " · Admin" : ""}</option>`).join("")}</select></div>
+              <div class="field"><label for="login-password">Mot de passe</label><input id="login-password" name="password" type="password" required autocomplete="current-password"></div>
+              <button class="button primary" type="submit">Se connecter</button><div id="auth-error" class="muted" role="alert"></div>
+              <p class="muted" style="font-size:9px;line-height:1.55">Application locale : les données sont enregistrées dans le navigateur de cet appareil.</p>
+            </form></section>`;
+        }
+        const setup = document.querySelector("#setup-form");
+        if (setup) setup.addEventListener("submit", async event => {
+          event.preventDefault();
+          const form = new FormData(setup);
+          const password = String(form.get("password"));
+          if (password.length < 8) return;
+          try {
+            const salt = newId();
+            state.users.push({ id: newId(), name: String(form.get("name")).trim(), role: "admin", salt, hash: await passwordHash(password, salt) });
+            if (!save()) return;
+            currentUser = state.users[0];
+            sessionStorage.setItem(SESSION, currentUser.id);
+            render();
+          } catch (error) { document.querySelector("#auth-error").textContent = error.message; }
+        });
+        const login = document.querySelector("#login-form");
+        if (login) login.addEventListener("submit", async event => {
+          event.preventDefault();
+          const form = new FormData(login);
+          const user = state.users.find(item => item.id === form.get("userId"));
+          try {
+            if (!user || await passwordHash(String(form.get("password")), user.salt) !== user.hash) {
+              document.querySelector("#auth-error").textContent = "Compte ou mot de passe incorrect.";
+              return;
+            }
+            currentUser = user;
+            sessionStorage.setItem(SESSION, user.id);
+            render();
+          } catch (error) { document.querySelector("#auth-error").textContent = error.message; }
+        });
+      }
+
+      function render() {
+        if (!currentUser) { showAuth(); return; }
+        document.querySelector("#auth").classList.add("hidden");
+        document.querySelector("#app").classList.remove("hidden");
+        document.querySelector("#profile-name").textContent = currentUser.name;
+        document.querySelector("#profile-role").textContent = currentUser.role === "admin" ? "Administrateur" : "Membre";
+        document.querySelector("#profile-avatar").textContent = initials(currentUser.name);
+        document.querySelector("#accounts-nav").classList.toggle("hidden", currentUser.role !== "admin");
+        if (page === "accounts" && currentUser.role !== "admin") page = "dashboard";
+        document.querySelectorAll(".nav").forEach(button => button.classList.toggle("active", button.dataset.page === page));
+        const main = document.querySelector("#main");
+        if (page === "dashboard") main.innerHTML = renderDashboard();
+        else if (page === "planning") main.innerHTML = renderPlanning();
+        else if (page === "projects") main.innerHTML = renderProjects();
+        else if (page === "people") main.innerHTML = renderPeople();
+        else if (page === "accounts") main.innerHTML = renderAccounts();
+        bindMain();
+      }
+
+      function renderDashboard() {
+        const weekly = allocationsForWeek(week);
+        const hours = sumHours(weekly);
+        const capacity = state.people.reduce((sum, person) => sum + person.capacity, 0);
+        const overloaded = state.people.filter(person => personHours(person.id, week) > person.capacity);
+        const remaining = state.people.reduce((sum, person) => sum + Math.max(0, person.capacity - personHours(person.id, week)), 0);
+        const controls = `${weekControl()}<button class="button primary" data-action="new-allocation">＋ Affecter des heures</button>`;
+        const loadRows = state.people.slice().sort((a, b) => pct(personHours(b.id, week), b.capacity) - pct(personHours(a.id, week), a.capacity)).map(person => {
+          const assigned = personHours(person.id, week);
+          return `<div class="load-row"><div class="person-cell"><div class="avatar">${esc(initials(person.name))}</div><div style="min-width:0"><div class="person-name">${esc(person.name)}</div><div class="person-sub">${state.allocations.filter(item => item.week === week && item.personId === person.id).length} affectation(s)</div></div></div>${track(assigned, person.capacity)}<div class="percent ${tone(assigned, person.capacity)}">${pct(assigned, person.capacity)}%</div></div>`;
+        }).join("");
+        const alerts = [
+          ...overloaded.map(person => `<div class="alert"><span>⚠</span><div><div class="alert-title">${esc(person.name)} est en surcharge</div><div class="alert-copy">${personHours(person.id, week) - person.capacity} h au-delà de sa capacité.</div></div></div>`),
+          ...state.people.filter(person => pct(personHours(person.id, week), person.capacity) >= 85 && personHours(person.id, week) <= person.capacity).map(person => `<div class="alert"><span>◷</span><div><div class="alert-title">${esc(person.name)} approche de sa limite</div><div class="alert-copy">${pct(personHours(person.id, week), person.capacity)} % de capacité planifiée.</div></div></div>`)
+        ];
+        return `${pageHeading("Pilotage des ressources", "Vue d’ensemble", "Charge prévisionnelle et capacité de l’équipe.", controls)}
+          <section class="cards">
+            <article class="card metric"><div class="metric-label">Chefs de projet</div><div class="metric-value">${state.people.length}</div><div class="metric-note">Dans votre équipe</div></article>
+            <article class="card metric"><div class="metric-label">Charge globale</div><div class="metric-value">${pct(hours, capacity)} %</div><div class="metric-note">${hours} h affectées · capacité ${capacity} h</div></article>
+            <article class="card metric"><div class="metric-label">En surcharge</div><div class="metric-value">${overloaded.length}</div><div class="metric-note ${overloaded.length ? "alert" : ""}">Au-delà de 100 % de capacité</div></article>
+            <article class="card metric"><div class="metric-label">Capacité disponible</div><div class="metric-value">${remaining} h</div><div class="metric-note">Heures non affectées (hors dépassements)</div></article>
+          </section>
+          <section class="grid">
+            <article class="card panel"><div class="panel-head"><div><h2>Charge par personne</h2><div class="panel-sub">Semaine du ${weekText(week)}</div></div><button class="button small" data-page="planning">Voir le planning</button></div>
+              ${loadRows ? `<div class="list">${loadRows}</div><div class="legend"><span><i class="dot green"></i>Équilibrée</span><span><i class="dot amber"></i>À surveiller</span><span><i class="dot red"></i>Surcharge</span></div>` : `<div class="empty">Ajoutez vos chefs de projet pour démarrer.</div>`}
+            </article>
+            <article class="card panel"><div class="panel-head"><div><h2>Points d’attention</h2><div class="panel-sub">Charge de la semaine sélectionnée</div></div></div>
+              <div class="alerts">${alerts.length ? alerts.join("") : `<div class="alert ok"><span>✓</span><div><div class="alert-title">Aucune surcharge détectée</div><div class="alert-copy">La charge est équilibrée ou aucune heure n’est encore affectée.</div></div></div>`}</div>
+            </article>
+          </section>
+          <section class="card table-card"><div class="table-head"><div><h2>Projets actifs</h2><div class="panel-sub">${state.projects.filter(project => project.status !== "Terminé").length} projet(s) · ${hours} h planifiées cette semaine</div></div><button class="button small" data-page="projects">Gérer les projets</button></div>
+            ${renderProjectTable(state.projects.filter(project => project.status !== "Terminé").slice(0, 5))}
+          </section>`;
+      }
+
+      function renderPlanning() {
+        const weekly = allocationsForWeek(week).slice().sort((a, b) => {
+          const nameCompare = (personById(a.personId)?.name || "").localeCompare(personById(b.personId)?.name || "", "fr");
+          return nameCompare || (projectById(a.projectId)?.name || "").localeCompare(projectById(b.projectId)?.name || "", "fr");
+        });
+        const rows = weekly.map(item => {
+          const person = personById(item.personId);
+          const project = projectById(item.projectId);
+          if (!person || !project) return "";
+          return `<tr><td><div class="table-person"><div class="avatar">${esc(initials(person.name))}</div>${esc(person.name)}</div></td><td>${esc(project.name)}</td><td><input class="allocation-hours" type="number" min="0.5" max="80" step="0.5" value="${item.hours}" aria-label="Heures pour ${esc(person.name)} sur ${esc(project.name)}" data-action="edit-hours" data-id="${esc(item.id)}"></td><td>${track(personHours(person.id, week), person.capacity)} <span class="muted">${pct(personHours(person.id, week), person.capacity)}%</span></td><td><button class="button small danger" data-action="delete-allocation" data-id="${esc(item.id)}">Supprimer</button></td></tr>`;
+        }).filter(Boolean).join("");
+        return `${pageHeading("Capacité & planning", "Planification", "Affectez les heures prévues par personne et par projet.", `${weekControl()}<button class="button primary" data-action="new-allocation">＋ Nouvelle affectation</button>`)}
+          <div class="notice">Les heures planifiées sont additionnées par personne et comparées à sa capacité hebdomadaire. Une même personne ne peut avoir qu’une affectation par projet et par semaine.</div>
+          <section class="cards"><article class="card metric"><div class="metric-label">Heures affectées</div><div class="metric-value">${sumHours(weekly)} h</div><div class="metric-note">${weekly.length} affectation(s) cette semaine</div></article>
+            <article class="card metric"><div class="metric-label">Personnes planifiées</div><div class="metric-value">${new Set(weekly.map(item => item.personId)).size}</div><div class="metric-note">Sur ${state.people.length} chef(s) de projet</div></article>
+            <article class="card metric"><div class="metric-label">Projets planifiés</div><div class="metric-value">${new Set(weekly.map(item => item.projectId)).size}</div><div class="metric-note">Cette semaine</div></article>
+            <article class="card metric"><div class="metric-label">Capacité équipe</div><div class="metric-value">${state.people.reduce((sum, p) => sum + p.capacity, 0)} h</div><div class="metric-note">Capacité hebdomadaire totale</div></article></section>
+          <section class="card table-card"><div class="table-head"><div><h2>Affectations de la semaine</h2><div class="panel-sub">${weekText(week)}</div></div></div>
+            <div class="table-scroll"><table><thead><tr><th>CHEF DE PROJET</th><th>PROJET</th><th>HEURES AFFECTÉES</th><th>CHARGE TOTALE</th><th>ACTION</th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="empty">Aucune affectation cette semaine. Ajoutez-en une pour commencer.</td></tr>`}</tbody></table></div></section>`;
+      }
+
+      function renderProjectTable(projects) {
+        const rows = projects.map(project => {
+          const hours = sumHours(state.allocations.filter(item => item.projectId === project.id && item.week === week));
+          const projectPeople = new Set(state.allocations.filter(item => item.projectId === project.id && item.week === week).map(item => item.personId)).size;
+          return `<tr><td><strong>${esc(project.name)}</strong></td><td>${esc(project.client || "—")}</td><td>${project.dueDate ? esc(project.dueDate) : "—"}</td><td>${projectPeople} personne(s)</td><td>${hours} h cette semaine</td><td><span class="status ${project.status === "Terminé" ? "normal" : project.status === "En pause" ? "watch" : ""}">${esc(project.status)}</span></td><td><button class="button small" data-action="edit-project" data-id="${esc(project.id)}">Modifier</button> <button class="button small danger" data-action="delete-project" data-id="${esc(project.id)}">Supprimer</button></td></tr>`;
+        }).join("");
+        return `<div class="table-scroll"><table><thead><tr><th>PROJET</th><th>CLIENT</th><th>ÉCHÉANCE</th><th>ÉQUIPE CETTE SEMAINE</th><th>CHARGE</th><th>STATUT</th><th>ACTION</th></tr></thead><tbody>${rows || `<tr><td colspan="7" class="empty">Aucun projet enregistré.</td></tr>`}</tbody></table></div>`;
+      }
+      function renderProjects() {
+        const q = (document.querySelector("#project-search")?.value || "").trim().toLocaleLowerCase("fr");
+        const filtered = state.projects.filter(project => `${project.name} ${project.client || ""}`.toLocaleLowerCase("fr").includes(q));
+        return `${pageHeading("Portefeuille", "Projets", "Suivez les projets et vérifiez les heures affectées.", `<button class="button primary" data-action="new-project">＋ Nouveau projet</button>`)}
+          <section class="card table-card" style="margin-top:0"><div class="table-head"><div><h2>Portefeuille projets</h2><div class="panel-sub">${state.projects.length} projet(s) au total</div></div><input id="project-search" class="search" type="search" placeholder="Rechercher un projet…" value="${esc(q)}" aria-label="Rechercher un projet"></div>
+          ${renderProjectTable(filtered)}</section>`;
+      }
+
+      function renderPeople() {
+        const rows = state.people.map(person => {
+          const assigned = personHours(person.id, week);
+          const projects = new Set(state.allocations.filter(item => item.personId === person.id && item.week === week).map(item => item.projectId)).size;
+          return `<tr><td><div class="table-person"><div class="avatar">${esc(initials(person.name))}</div>${esc(person.name)}</div></td><td>${esc(person.email || "—")}</td><td>${person.capacity} h / sem.</td><td><div class="inline-bar"><span>${assigned} h</span>${track(assigned, person.capacity)}<span class="muted">${pct(assigned, person.capacity)}%</span></div></td><td>${projects} projet(s)</td><td><button class="button small" data-action="edit-person" data-id="${esc(person.id)}">Modifier</button> <button class="button small danger" data-action="delete-person" data-id="${esc(person.id)}">Supprimer</button></td></tr>`;
+        }).join("");
+        return `${pageHeading("Ressources", "Équipe", "Gérez les chefs de projet et leur capacité hebdomadaire.", `${weekControl()}<button class="button primary" data-action="new-person">＋ Ajouter une personne</button>`)}
+          <section class="card table-card" style="margin-top:0"><div class="table-head"><div><h2>Capacité de l’équipe</h2><div class="panel-sub">Charge comparée à la capacité · ${weekText(week)}</div></div></div>
+          <div class="table-scroll"><table><thead><tr><th>CHEF DE PROJET</th><th>COURRIEL</th><th>CAPACITÉ</th><th>CHARGE</th><th>PROJETS</th><th>ACTION</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="empty">Votre équipe est vide. Ajoutez votre premier chef de projet.</td></tr>`}</tbody></table></div></section>`;
+      }
+
+      function renderAccounts() {
+        const users = state.users.map(user => `<tr><td><div class="table-person"><div class="avatar">${esc(initials(user.name))}</div>${esc(user.name)}${user.id === currentUser.id ? " (vous)" : ""}</div></td><td><span class="status ${user.role === "admin" ? "watch" : "normal"}">${user.role === "admin" ? "Administrateur" : "Membre"}</span></td><td>${user.id === currentUser.id ? "Connecté" : "Compte local"}</td><td>${user.id !== currentUser.id ? `<button class="button small" data-action="reset-user-password" data-id="${esc(user.id)}">Réinitialiser le mot de passe</button> <button class="button small danger" data-action="delete-user" data-id="${esc(user.id)}">Supprimer</button>` : "—"}</td></tr>`).join("");
+        return `${pageHeading("Accès local", "Comptes", "Ajoutez des accès locaux à cette application sur cet appareil.", `<button class="button primary" data-action="new-user">＋ Créer un compte</button>`)}
+          <div class="notice">Les comptes sont enregistrés dans le navigateur actuel. Ils ne créent pas d’accès à distance et ne protègent pas les données contre une personne ayant accès à l’appareil ou au stockage du navigateur.</div>
+          <section class="card table-card" style="margin-top:0"><div class="table-head"><div><h2>Utilisateurs</h2><div class="panel-sub">${state.users.length} compte(s) disposant d’un accès local</div></div></div>
+          <div class="table-scroll"><table><thead><tr><th>NOM</th><th>RÔLE</th><th>ÉTAT</th><th>ACTION</th></tr></thead><tbody>${users}</tbody></table></div></section>
+          <section class="card panel" style="margin-top:14px"><h2>Sauvegarde des données métier</h2><p class="panel-sub">Téléchargez ou restaurez les personnes, projets et affectations. Les comptes et mots de passe ne sont pas inclus.</p><div class="actions" style="margin-top:12px"><button class="button" data-action="backup-json">Télécharger la sauvegarde</button><button class="button" data-action="restore-json">Restaurer une sauvegarde</button><input id="restore-file" class="hidden" type="file" accept="application/json,.json"></div></section>`;
+      }
+
+      function openModal(title, subtitle, fields, submitText, onSubmit, secondary = "") {
+        const modal = document.querySelector("#modal");
+        modal.innerHTML = `<form id="modal-form"><div class="modal-head"><h2>${title}</h2><div class="panel-sub">${subtitle}</div></div><div class="modal-body">${fields}</div><div class="modal-actions"><button class="button" type="button" data-close>Annuler</button>${secondary}<button class="button primary" type="submit">${submitText}</button></div></form>`;
+        modal.showModal();
+        modal.querySelector("[data-close]").addEventListener("click", () => modal.close());
+        modal.querySelector("#modal-form").addEventListener("submit", async event => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          try {
+            const result = await onSubmit(form);
+            if (result !== false) { modal.close(); render(); }
+          } catch (error) { toast(error.message || "Une erreur est survenue."); }
+        });
+      }
+      const field = (label, name, value = "", opts = {}) => `<div class="field ${opts.full ? "full" : ""}"><label for="f-${name}">${label}</label><input id="f-${name}" name="${name}" type="${opts.type || "text"}" value="${esc(value)}" ${opts.required === false ? "" : "required"} ${opts.min !== undefined ? `min="${opts.min}"` : ""} ${opts.minLength !== undefined ? `minlength="${opts.minLength}"` : ""} ${opts.max !== undefined ? `max="${opts.max}"` : ""} ${opts.step ? `step="${opts.step}"` : ""} ${opts.placeholder ? `placeholder="${esc(opts.placeholder)}"` : ""}></div>`;
+      const selectField = (label, name, options, selected, required = true) => `<div class="field"><label for="f-${name}">${label}</label><select id="f-${name}" name="${name}" ${required ? "required" : ""}>${options.map(([value, text]) => `<option value="${esc(value)}" ${value === selected ? "selected" : ""}>${esc(text)}</option>`).join("")}</select></div>`;
+      function addPerson(person = null) {
+        const editing = Boolean(person);
+        openModal(editing ? "Modifier la personne" : "Ajouter un chef de projet", "Renseignez sa capacité disponible chaque semaine.", `<div class="form-grid">${field("Nom complet", "name", person?.name || "", { full: true, placeholder: "Ex. Alex Martin" })}${field("Courriel (facultatif)", "email", person?.email || "", { type: "email", required: false })}${field("Capacité hebdomadaire (heures)", "capacity", person?.capacity ?? 35, { type: "number", min: 1, max: 80 })}</div>`, editing ? "Enregistrer" : "Ajouter à l’équipe", form => {
+          const capacity = Number(form.get("capacity"));
+          const name = String(form.get("name")).trim();
+          if (!name || !Number.isFinite(capacity) || capacity < 1 || capacity > 80) throw new Error("Vérifiez le nom et la capacité (1 à 80 h).");
+          if (editing) Object.assign(person, { name, email: String(form.get("email")).trim(), capacity });
+          else state.people.push({ id: newId(), name, email: String(form.get("email")).trim(), capacity });
+          if (!save()) return false;
+          toast(editing ? "Fiche mise à jour." : "Personne ajoutée à l’équipe.");
+        });
+      }
+      function addProject(project = null) {
+        const editing = Boolean(project);
+        const options = [["Actif", "Actif"], ["En pause", "En pause"], ["Terminé", "Terminé"]];
+        openModal(editing ? "Modifier le projet" : "Créer un projet", "Renseignez les informations principales du projet.", `<div class="form-grid">${field("Nom du projet", "name", project?.name || "", { full: true })}${field("Client (facultatif)", "client", project?.client || "", { required: false })}${field("Date de début", "startDate", project?.startDate || "", { type: "date", required: false })}${field("Date de fin prévue", "dueDate", project?.dueDate || "", { type: "date", required: false })}${selectField("Statut", "status", options, project?.status || "Actif")}</div>`, editing ? "Enregistrer" : "Créer le projet", form => {
+          const name = String(form.get("name")).trim();
+          if (!name) throw new Error("Le nom du projet est obligatoire.");
+          const data = { name, client: String(form.get("client")).trim(), startDate: String(form.get("startDate")), dueDate: String(form.get("dueDate")), status: String(form.get("status")) };
+          if (data.startDate && data.dueDate && data.dueDate < data.startDate) throw new Error("L’échéance ne peut pas précéder la date de début.");
+          if (editing) Object.assign(project, data);
+          else state.projects.push({ id: newId(), ...data });
+          if (!save()) return false;
+          toast(editing ? "Projet mis à jour." : "Projet créé.");
+        });
+      }
+      function addAllocation(allocation = null) {
+        if (!state.people.length || !state.projects.length) { toast("Ajoutez au moins une personne et un projet avant de planifier."); return; }
+        const editing = Boolean(allocation);
+        const people = state.people.map(person => [person.id, person.name]);
+        const projects = state.projects.filter(project => project.status !== "Terminé").map(project => [project.id, project.name]);
+        if (!projects.length) { toast("Créez ou réactivez un projet avant de planifier."); return; }
+        openModal(editing ? "Modifier l’affectation" : "Affecter des heures", "Planifiez la charge d’une personne sur un projet pour une semaine ISO.", `<div class="form-grid">${selectField("Chef de projet", "personId", people, allocation?.personId || people[0][0])}${selectField("Projet", "projectId", projects, allocation?.projectId || projects[0][0])}${field("Semaine (ex. 2026-W48)", "week", allocation?.week || week, { placeholder: "AAAA-Wss" })}${field("Heures cette semaine", "hours", allocation?.hours ?? 8, { type: "number", min: 0.5, max: 80, step: 0.5 })}</div>`, editing ? "Enregistrer" : "Affecter", form => {
+          const personId = String(form.get("personId"));
+          const projectId = String(form.get("projectId"));
+          const selectedWeek = String(form.get("week")).trim().toUpperCase();
+          const hours = Number(form.get("hours"));
+          if (!/^\d{4}-W(?:0[1-9]|[1-4]\d|5[0-3])$/.test(selectedWeek)) throw new Error("Saisissez une semaine ISO au format AAAA-Wss, par exemple 2026-W48.");
+          if (!Number.isFinite(hours) || hours <= 0 || hours > 80) throw new Error("Les heures doivent être comprises entre 0,5 et 80.");
+          const duplicate = state.allocations.find(item => item.id !== allocation?.id && item.personId === personId && item.projectId === projectId && item.week === selectedWeek);
+          if (duplicate) throw new Error("Une affectation existe déjà pour ce projet, cette personne et cette semaine. Modifiez-la dans le planning.");
+          const data = { personId, projectId, week: selectedWeek, hours };
+          if (editing) Object.assign(allocation, data);
+          else state.allocations.push({ id: newId(), ...data });
+          week = selectedWeek;
+          if (!save()) return false;
+          toast(editing ? "Affectation mise à jour." : "Heures affectées.");
+        });
+      }
+      function addUser() {
+        const roles = [["member", "Membre"], ["admin", "Administrateur"]];
+        openModal("Créer un compte local", "Ce compte fonctionne sur ce navigateur et cet appareil.", `<div class="form-grid">${field("Nom", "name", "", { full: true })}${field("Mot de passe (8 caractères minimum)", "password", "", { type: "password", minLength: 8 })}${selectField("Rôle", "role", roles, "member")}</div>`, "Créer le compte", async form => {
+          const name = String(form.get("name")).trim();
+          const password = String(form.get("password"));
+          if (!name || password.length < 8) throw new Error("Le nom est obligatoire et le mot de passe doit comporter au moins 8 caractères.");
+          const salt = newId();
+          state.users.push({ id: newId(), name, role: String(form.get("role")), salt, hash: await passwordHash(password, salt) });
+          if (!save()) return false;
+          toast("Compte local créé.");
+        });
+      }
+      function resetPassword(user) {
+        openModal("Réinitialiser le mot de passe", `Nouveau mot de passe pour ${esc(user.name)}.`, `<div class="form-grid">${field("Nouveau mot de passe (8 caractères minimum)", "password", "", { type: "password", minLength: 8, full: true })}</div>`, "Enregistrer", async form => {
+          const password = String(form.get("password"));
+          if (password.length < 8) throw new Error("Le mot de passe doit comporter au moins 8 caractères.");
+          const salt = newId();
+          user.salt = salt;
+          user.hash = await passwordHash(password, salt);
+          if (!save()) return false;
+          toast("Mot de passe réinitialisé.");
+        });
+      }
+
+      function bindMain() {
+        document.querySelectorAll("[data-page]").forEach(button => button.addEventListener("click", () => {
+          page = button.dataset.page;
+          render();
+        }));
+        document.querySelectorAll("[data-action]").forEach(button => button.addEventListener("click", () => handleAction(button.dataset.action, button.dataset.id)));
+        const search = document.querySelector("#project-search");
+        if (search) search.addEventListener("input", () => {
+          const position = search.selectionStart;
+          render();
+          const next = document.querySelector("#project-search");
+          next.focus(); next.setSelectionRange(position, position);
+        });
+        const restoreFile = document.querySelector("#restore-file");
+        if (restoreFile) restoreFile.addEventListener("change", () => {
+          const file = restoreFile.files && restoreFile.files[0];
+          if (file) restoreJson(file);
+          restoreFile.value = "";
+        });
+        document.querySelectorAll('[data-action="edit-hours"]').forEach(input => input.addEventListener("change", () => {
+          const item = state.allocations.find(record => record.id === input.dataset.id);
+          const hours = Number(input.value);
+          if (!item || !Number.isFinite(hours) || hours <= 0 || hours > 80) { toast("Saisissez une valeur entre 0,5 et 80 h."); render(); return; }
+          item.hours = hours;
+          if (!save()) { render(); return; }
+          render(); toast("Heures mises à jour.");
+        }));
+      }
+      function handleAction(action, id) {
+        if (action === "prev-week") return shiftWeek(-1);
+        if (action === "next-week") return shiftWeek(1);
+        if (action === "new-person") return addPerson();
+        if (action === "edit-person") return addPerson(state.people.find(item => item.id === id));
+        if (action === "new-project") return addProject();
+        if (action === "edit-project") return addProject(state.projects.find(item => item.id === id));
+        if (action === "new-allocation") return addAllocation();
+        if (action === "new-user") return addUser();
+        if (action === "reset-user-password") return resetPassword(state.users.find(item => item.id === id));
+        if (action === "delete-person") {
+          const person = personById(id);
+          if (!person || !confirm(`Supprimer ${person.name} et toutes ses affectations ?`)) return;
+          state.people = state.people.filter(item => item.id !== id);
+          state.allocations = state.allocations.filter(item => item.personId !== id);
+          if (!save()) { render(); return; }
+          render(); toast("Personne et affectations associées supprimées.");
+        }
+        if (action === "delete-project") {
+          const project = projectById(id);
+          if (!project || !confirm(`Supprimer le projet ${project.name} et toutes ses affectations ?`)) return;
+          state.projects = state.projects.filter(item => item.id !== id);
+          state.allocations = state.allocations.filter(item => item.projectId !== id);
+          if (!save()) { render(); return; }
+          render(); toast("Projet et affectations associées supprimés.");
+        }
+        if (action === "delete-allocation") {
+          if (!confirm("Supprimer cette affectation ?")) return;
+          state.allocations = state.allocations.filter(item => item.id !== id);
+          if (!save()) { render(); return; }
+          render(); toast("Affectation supprimée.");
+        }
+        if (action === "delete-user") {
+          const user = state.users.find(item => item.id === id);
+          if (!user || !confirm(`Supprimer le compte de ${user.name} ?`)) return;
+          if (user.role === "admin" && state.users.filter(item => item.role === "admin").length <= 1) return toast("Au moins un administrateur doit être conservé.");
+          state.users = state.users.filter(item => item.id !== id);
+          if (!save()) { render(); return; }
+          render(); toast("Compte supprimé.");
+        }
+        if (action === "backup-json") return backupJson();
+        if (action === "restore-json") return document.querySelector("#restore-file").click();
+        if (action === "export-csv") return openCsvModal();
+      }
+
+      function download(filename, content, type) {
+        const blob = new Blob([content], { type });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url; link.download = filename; link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      function backupJson() {
+        const backup = { version: state.version, exportedAt: new Date().toISOString(), people: state.people, projects: state.projects, allocations: state.allocations };
+        download(`equilibre-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup, null, 2), "application/json;charset=utf-8");
+        toast("Sauvegarde téléchargée. Conservez ce fichier en lieu sûr.");
+      }
+      function restoreJson(file) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const backup = JSON.parse(String(reader.result));
+            const validRows = (rows, required) => Array.isArray(rows) && rows.every(row =>
+              row && typeof row === "object" && required.every(key => Object.prototype.hasOwnProperty.call(row, key)));
+            if (!backup || backup.version !== 2 ||
+                !validRows(backup.people, ["id", "name", "capacity"]) ||
+                !validRows(backup.projects, ["id", "name", "status"]) ||
+                !validRows(backup.allocations, ["id", "personId", "projectId", "week", "hours"])) {
+              throw new Error("Ce fichier n’est pas une sauvegarde Équilibre valide.");
+            }
+            if (!backup.people.every(item => typeof item.name === "string" && Number.isFinite(item.capacity) && item.capacity > 0) ||
+                !backup.projects.every(item => typeof item.name === "string") ||
+                !backup.allocations.every(item => Number.isFinite(item.hours) && item.hours > 0 &&
+                  backup.people.some(person => person.id === item.personId) &&
+                  backup.projects.some(project => project.id === item.projectId))) {
+              throw new Error("La sauvegarde contient des données invalides ou des affectations sans référence.");
+            }
+            if (!confirm("Restaurer cette sauvegarde remplacera les personnes, projets et affectations de ce navigateur. Les comptes existants seront conservés. Continuer ?")) return;
+            state.people = backup.people;
+            state.projects = backup.projects;
+            state.allocations = backup.allocations;
+            if (!save()) { render(); return; }
+            render(); toast("Sauvegarde restaurée.");
+          } catch (error) { toast(error.message || "Impossible de lire la sauvegarde."); }
+        };
+        reader.onerror = () => toast("Impossible de lire le fichier sélectionné.");
+        reader.readAsText(file);
+      }
+      function openCsvModal() {
+        const modal = document.querySelector("#modal");
+        modal.innerHTML = `<div class="modal-head"><h2>Exporter au format CSV</h2><div class="panel-sub">Choisissez les données à télécharger.</div></div><div class="modal-body"><button class="button" data-csv="people">Équipe et capacités</button><button class="button" data-csv="projects">Projets</button><button class="button" data-csv="allocations">Affectations et heures</button></div><div class="modal-actions"><button class="button" data-close>Fermer</button></div>`;
+        modal.showModal();
+        modal.querySelector("[data-close]").addEventListener("click", () => modal.close());
+        modal.querySelectorAll("[data-csv]").forEach(button => button.addEventListener("click", () => {
+          exportCsv(button.dataset.csv);
+          modal.close();
+        }));
+      }
+      function exportCsv(section) {
+        const csv = rows => "\uFEFF" + rows.map(row => row.map(value => `"${String(value ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
+        const people = [["Nom", "Courriel", "Capacite hebdomadaire"], ...state.people.map(item => [item.name, item.email, item.capacity])];
+        const projects = [["Projet", "Client", "Statut", "Debut", "Echeance"], ...state.projects.map(item => [item.name, item.client, item.status, item.startDate, item.dueDate])];
+        const allocations = [["Semaine", "Chef de projet", "Projet", "Heures"], ...state.allocations.map(item => [item.week, personById(item.personId)?.name || "", projectById(item.projectId)?.name || "", item.hours])];
+        const date = new Date().toISOString().slice(0, 10);
+        const exports = {
+          people: [`equilibre-equipe-${date}.csv`, people],
+          projects: [`equilibre-projets-${date}.csv`, projects],
+          allocations: [`equilibre-affectations-${date}.csv`, allocations]
+        };
+        const selected = exports[section];
+        if (!selected) return;
+        download(selected[0], csv(selected[1]), "text/csv;charset=utf-8");
+        toast(`Export téléchargé : ${selected[0]}`);
+      }
+
+      document.querySelectorAll(".nav").forEach(button => button.addEventListener("click", () => {
+        if (button.dataset.page === "accounts" && currentUser?.role !== "admin") return;
+        page = button.dataset.page; render();
+      }));
+      document.querySelector("#logout").addEventListener("click", () => {
+        sessionStorage.removeItem(SESSION); currentUser = null; showAuth();
+      });
+      const sessionId = sessionStorage.getItem(SESSION);
+      currentUser = state.users.find(user => user.id === sessionId) || null;
+      render();
+    })();
+  </script>
+</body>
+</html>
